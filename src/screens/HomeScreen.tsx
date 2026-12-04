@@ -8,6 +8,7 @@ import { approvedCount, filterFeed } from "../data/logic";
 import { SPORTS, sportName } from "../data/sports";
 import { LEVEL_LABEL, formatWhen } from "../lib/format";
 import { mapsLinks } from "../lib/links";
+import { isSupabaseConfigured } from "../lib/supabase";
 import type { Level } from "../data/types";
 
 type Filters = {
@@ -212,8 +213,8 @@ export function HomeScreen() {
       </div>
       {activities.length === 0 ? (
         <div className="empty">
-          <h3>אין פעילויות שמתאימות</h3>
-          <p>נסו תאריך או אזור אחר, או פרסמו פעילות חדשה. הסינון לא מורחב לבד.</p>
+          <h3>{isSupabaseConfigured() ? "עוד אין פעילויות באזור — תפרסם את הראשונה!" : "אין פעילויות שמתאימות"}</h3>
+          <p>{isSupabaseConfigured() ? "פרסמו משחק או אימון, וחכו שמישהו יבקש להצטרף." : "נסו תאריך או אזור אחר, או פרסמו פעילות חדשה. הסינון לא מורחב לבד."}</p>
         </div>
       ) : (
         <div className="stack">

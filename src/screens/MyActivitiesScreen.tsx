@@ -5,7 +5,6 @@ import { Overlay, Phone } from "../components/shell";
 import { Brand, Cover, LetterAvatar } from "../components/visuals";
 import { useMe, useStore } from "../data/store";
 import { canAccessChat, isFinished, profileById } from "../data/logic";
-import { CURRENT_USER_ID } from "../data/types";
 import { formatWhen } from "../lib/format";
 import { mapsLinks } from "../lib/links";
 
@@ -22,25 +21,25 @@ export function MyActivitiesScreen() {
   const [navFor, setNavFor] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
 
-  const pendingInvites = state.invitations.filter((i) => i.recipient_id === CURRENT_USER_ID && i.status === "pending");
+  const pendingInvites = state.invitations.filter((i) => i.recipient_id === me.user_id && i.status === "pending");
   const incoming = state.participations.filter((p) => {
     if (p.status !== "pending") return false;
     const activity = state.activities.find((a) => a.id === p.activity_id);
-    return activity?.owner_id === CURRENT_USER_ID;
+    return activity?.owner_id === me.user_id;
   });
   const badge = pendingInvites.length + incoming.length;
 
   const joined = state.activities.filter((activity) => {
-    const row = state.participations.find((p) => p.activity_id === activity.id && p.user_id === CURRENT_USER_ID && (p.status === "approved" || p.status === "needs_reconfirm"));
+    const row = state.participations.find((p) => p.activity_id === activity.id && p.user_id === me.user_id && (p.status === "approved" || p.status === "needs_reconfirm"));
     if (!row) return false;
     const past = isFinished(activity);
     return when === "history" ? past : !past;
   });
 
   const organizing = [
-    ...state.drafts.filter((d) => d.owner_id === CURRENT_USER_ID).map((d) => ({ kind: "draft" as const, draft: d })),
+    ...state.drafts.filter((d) => d.owner_id === me.user_id).map((d) => ({ kind: "draft" as const, draft: d })),
     ...state.activities
-      .filter((a) => a.owner_id === CURRENT_USER_ID && a.status !== "draft")
+      .filter((a) => a.owner_id === me.user_id && a.status !== "draft")
       .filter((a) => (when === "history" ? isFinished(a) || a.status === "cancelled" : !isFinished(a) && a.status === "published"))
       .map((activity) => ({ kind: "activity" as const, activity })),
   ];
@@ -68,8 +67,8 @@ export function MyActivitiesScreen() {
                 <button
                   type="button"
                   className="btn primary"
-                  onClick={() => {
-                    const result = store.cancelParticipation(cancelId);
+                  onClick={async () => {
+                    const result = await store.cancelParticipation(cancelId);
                     setCancelId(null);
                     if (result.error) toast(result.error);
                     else toast("ההשתתפות בוטלה");
@@ -134,7 +133,7 @@ export function MyActivitiesScreen() {
           <div className="stack">
             {joined.map((activity) => {
               const owner = profileById(state, activity.owner_id);
-              const chat = canAccessChat(state, activity.id, CURRENT_USER_ID);
+              const chat = canAccessChat(state, activity.id, me.user_id);
               return (
                 <article key={activity.id} className="card" data-activity-id={activity.id}>
                   <div className="my-top">
@@ -202,8 +201,8 @@ export function MyActivitiesScreen() {
                 <h3>{activity.title}</h3>
                 <div className="meta">מאת {sender?.display_name} · {formatWhen(activity.starts_at, new Date(), "comma")}</div>
                 <div className="btn-row">
-                  <button type="button" className="btn primary" onClick={() => {
-                    const result = store.acceptInvitation(invite.id);
+                  <button type="button" className="btn primary" onClick={async () => {
+                    const result = await store.acceptInvitation(invite.id);
                     if (result.error) toast(result.error);
                     else toast("ההזמנה אושרה");
                   }}>אישור</button>
@@ -213,9 +212,28 @@ export function MyActivitiesScreen() {
             );
           })}
           <h2 style={{ fontSize: 16 }}>בקשות שנשלחו</h2>
-          {state.participations.filter((p) => p.user_id === CURRENT_USER_ID && p.status === "pending").length === 0 && <p className="meta">אין בקשות ממתינות. בקשה לא תופסת מקום ולא פותחת צ'אט.</p>}
+          {state.participations.filter((p) => p.user_id === me.user_id && p.status === "pending").length === 0 && <p className="meta">אין בקשות ממתינות. בקשה לא תופסת מקום ולא פותחת צ'אט.</p>}
+          {state.participations.filter((p) => p.user_id === me.user_id && p.status === "pending").map((row) => {
+            const activity = state.activities.find((item) => item.id === row.activity_id);
+            return <article key={row.id} className="card"><h3>{activity?.title ?? "פעילות"}</h3><p className="meta">ממתינה לאישור המארגן</p></article>;
+          })}
           <h2 style={{ fontSize: 16 }}>ממתינות לאישור שלי</h2>
           {incoming.length === 0 && <p className="meta">אין בקשות להצטרפות לפעילויות שלכם.</p>}
+          {incoming.map((row) => {
+            const person = profileById(state, row.user_id);
+            const activity = state.activities.find((item) => item.id === row.activity_id);
+            return (
+              <article key={row.id} className="card">
+                <h3>{person?.display_name ?? "משתתף"}</h3>
+                <p className="meta">{activity?.title}</p>
+                <button type="button" className="btn primary" onClick={async () => {
+                  const result = await store.approveParticipant(row.id);
+                  if (result.error) toast(result.error);
+                  else toast("הבקשה אושרה");
+                }}>אישור הצטרפות</button>
+              </article>
+            );
+          })}
         </div>
       )}
     </Phone>

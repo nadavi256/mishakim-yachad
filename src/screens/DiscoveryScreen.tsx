@@ -3,16 +3,16 @@ import { Link } from "react-router-dom";
 import { Icon } from "../components/icons";
 import { Overlay, Phone } from "../components/shell";
 import { Avatar, Brand, SportBadge } from "../components/visuals";
-import { useStore } from "../data/store";
+import { useMe, useStore } from "../data/store";
 import { isFinished } from "../data/logic";
 import { SPORTS, sportName } from "../data/sports";
 import { formatWhen, sportsLine } from "../lib/format";
-import { CURRENT_USER_ID } from "../data/types";
 
 type Tab = "activities" | "people" | "watch";
 
 export function DiscoveryScreen() {
   const { state, toggleSavedProfile } = useStore();
+  const me = useMe();
   const [tab, setTab] = useState<Tab>("people");
   const [q, setQ] = useState("");
   const [sport, setSport] = useState("all");
@@ -22,7 +22,7 @@ export function DiscoveryScreen() {
 
   const people = useMemo(() => {
     return state.profiles.filter((profile) => {
-      if (profile.user_id === CURRENT_USER_ID || profile.visibility !== "public") return false;
+      if (profile.user_id === me.user_id || profile.visibility !== "public") return false;
       if (state.blockedUserIds.includes(profile.user_id)) return false;
       if (sport !== "all" && !profile.sports.some((s) => s.sport_id === sport)) return false;
       if (area !== "all" && !profile.general_area.includes(area)) return false;
@@ -107,7 +107,7 @@ export function DiscoveryScreen() {
         </div>
       )}
       {tab === "people" && (
-        people.length === 0 ? <div className="empty"><h3>לא נמצאו אנשים</h3><p>נסו שם אחר או ענף אחר.</p></div> : (
+        people.length === 0 ? <div className="empty"><h3>עוד אין אנשים להצגה</h3><p>אחרי השלמת הפרופיל אפשר למצוא כאן שותפים ומאמנים.</p></div> : (
           <div className="person-grid">
             {people.map((profile) => {
               const saved = state.savedProfileIds.includes(profile.user_id);
@@ -116,7 +116,7 @@ export function DiscoveryScreen() {
                   <button type="button" className={`star${saved ? " on" : ""}`} aria-pressed={saved} aria-label={saved ? "הסרה מהשמורים" : "שמירת פרופיל"} onClick={() => toggleSavedProfile(profile.user_id)}>
                     <Icon name={saved ? "starFill" : "star"} />
                   </button>
-                  <Avatar id={profile.avatar} size={64} />
+                  <Avatar id={profile.avatar} name={profile.display_name} size={64} />
                   <h3>{profile.display_name}</h3>
                   <div className="person-meta"><Icon name="user" size={14} />{profile.role_label}</div>
                   <div className="person-meta">{sportsLine(profile.sports, sportName)}</div>
@@ -129,7 +129,7 @@ export function DiscoveryScreen() {
         )
       )}
       {tab === "activities" && (
-        activities.length === 0 ? <div className="empty"><h3>לא נמצאו פעילויות</h3><p>נסו מילה אחרת או ענף אחר. בחירה כאן לא מתווספת להעדפות שלכם.</p></div> : (
+        activities.length === 0 ? <div className="empty"><h3>עוד אין פעילויות באזור — תפרסם את הראשונה!</h3><p>אפשר גם לחפש מילה אחרת. בחירה כאן לא מתווספת להעדפות שלכם.</p></div> : (
           <div className="stack">
             {activities.map((activity) => (
               <Link key={activity.id} to={`/activity/${activity.id}`} className="card" style={{ textDecoration: "none" }}>
