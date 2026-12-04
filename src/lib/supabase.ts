@@ -12,6 +12,28 @@ export function isGoogleEnabled(): boolean {
   return import.meta.env.VITE_ENABLE_GOOGLE === "true";
 }
 
+/** 6-digit code entry. Off until a custom SMTP template can include {{ .Token }}. */
+export function isEmailOtpCodeEnabled(): boolean {
+  return import.meta.env.VITE_EMAIL_OTP_CODE === "true";
+}
+
+/**
+ * Email magic links use the implicit grant so the link carries the session in the
+ * hash and works in a different browser than the one that requested it.
+ * The app client stays on PKCE for a later Google sign-in in the same browser.
+ */
+function emailLinkClient(): SupabaseClient | null {
+  if (!isSupabaseConfigured() || typeof window === "undefined") return null;
+  return createClient(url, anonKey, {
+    auth: {
+      flowType: "implicit",
+      detectSessionInUrl: false,
+      persistSession: true,
+      autoRefreshToken: false,
+    },
+  });
+}
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured()
   ? createClient(url, anonKey, {
       auth: {
@@ -58,14 +80,15 @@ export function hebrewAuthError(message: string, status?: number): string {
     || text.includes("email rate")
     || text.includes("over_email_send_rate_limit")
   ) {
-    return "אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית. נסו שוב מאוחר יותר, או הזינו קוד שכבר נשלח.";
+    return "אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית. נסו שוב מאוחר יותר.";
   }
   return message;
 }
 
 export async function sendEmailCode(email: string): Promise<string | null> {
-  if (!supabase) return "אין חיבור לשרת";
-  const { error } = await supabase.auth.signInWithOtp({
+  const client = isEmailOtpCodeEnabled() ? supabase : emailLinkClient();
+  if (!client) return "אין חיבור לשרת";
+  const { error } = await client.auth.signInWithOtp({
     email,
     options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: true },
   });
