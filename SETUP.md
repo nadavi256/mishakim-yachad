@@ -68,7 +68,7 @@ Authentication → URL Configuration:
 תבנית המייל (Authentication → Emails → Magic Link) צריכה לכלול גם את הקישור וגם את הקוד:
 
 - `{{ .ConfirmationURL }}` — קישור. אחרי האימות Supabase חוזר אל Site URL בלי hash, עם `?code=` (PKCE).
-- `{{ .Token }}` — הקוד שמקלידים במסך אם הקישור נפתח בדפדפן אחר.
+- `{{ .Token }}` — קוד להקלדה. המייל המובנה של Supabase לא יכול לכלול אותו בלי SMTP מותאם, ולכן המסך מבקש ללחוץ על הקישור. הקלדת קוד חוזרת רק אם בונים עם `VITE_EMAIL_OTP_CODE=true`. הקישור עצמו נושא את ההתחברות ב-hash ועובד גם בדפדפן אחר.
 
 Site URL ו-Redirect URLs שכבר הוגדרו:
 

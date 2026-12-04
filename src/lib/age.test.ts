@@ -23,5 +23,6 @@ describe("email rate limit", () => {
   it("explains the free-plan cap in Hebrew", () => {
     expect(hebrewAuthError("email rate limit exceeded", 429)).toContain("שני מיילים");
     expect(hebrewAuthError("For security purposes, you can only request this after 60 seconds")).toContain("שני מיילים");
+    expect(hebrewAuthError("email rate limit exceeded")).not.toContain("קוד");
   });
 });

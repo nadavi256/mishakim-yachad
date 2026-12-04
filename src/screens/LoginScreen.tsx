@@ -3,12 +3,13 @@ import { useAuth } from "../auth/AuthProvider";
 import { Phone } from "../components/shell";
 import { Brand } from "../components/visuals";
 import { useStore } from "../data/store";
-import { isGoogleEnabled, isSupabaseConfigured, sendEmailCode, signInWithGoogle, verifyEmailCode } from "../lib/supabase";
+import { isEmailOtpCodeEnabled, isGoogleEnabled, isSupabaseConfigured, sendEmailCode, signInWithGoogle, verifyEmailCode } from "../lib/supabase";
 
 export function LoginScreen() {
   const { toast } = useStore();
   const { session } = useAuth();
   const configured = isSupabaseConfigured();
+  const codeMode = isEmailOtpCodeEnabled();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -30,7 +31,6 @@ export function LoginScreen() {
       return;
     }
     setSent(true);
-    toast("שלחנו קוד וקישור למייל");
   }
 
   async function onVerify(event: FormEvent) {
@@ -46,29 +46,35 @@ export function LoginScreen() {
       <header className="topbar center"><Brand /></header>
       <div className="page-title center">
         <h1>כניסה</h1>
-        <p className="sub">קוד חד-פעמי לאימייל. בלי SMS.</p>
+        <p className="sub">קישור כניסה לאימייל. בלי SMS.</p>
       </div>
       <div className="note-card">
         <p>בני נוער יכולים להירשם. אחרי הכניסה נבקש שם, תאריך לידה, ענפים ואזור. מתחת לגיל 16 צריך לסמן שאישור הורה התקבל.</p>
       </div>
-      <form className="form" onSubmit={sent ? onVerify : onSend}>
+      <form className="form" onSubmit={sent && codeMode ? onVerify : sent ? (event) => event.preventDefault() : onSend}>
         <label className="field">אימייל
           <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required />
         </label>
-        {sent && (
+        {sent && codeMode && (
           <label className="field">הקוד מהמייל
             <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="123456" required />
           </label>
         )}
-        <button className="btn primary" type="submit" disabled={busy || !configured}>
-          {busy ? "שולח…" : sent ? "כניסה" : "שליחת קוד"}
-        </button>
-        {rateLimited && (
+        {sent && !codeMode && (
           <div className="note-card">
-            <p>אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית. נסו שוב מאוחר יותר, או הזינו קוד שכבר נשלח.</p>
+            <p>שלחנו לך מייל. פתח אותו בטלפון או במחשב הזה ולחץ על הקישור כדי להיכנס.</p>
           </div>
         )}
-        {sent && <p className="help">אפשר גם ללחוץ על הקישור במייל באותו דפדפן. אם הקישור נפתח במכשיר אחר, השתמשו בקוד.</p>}
+        {!(sent && !codeMode) && (
+          <button className="btn primary" type="submit" disabled={busy || !configured}>
+            {busy ? "שולח…" : sent ? "כניסה" : "שליחת קישור למייל"}
+          </button>
+        )}
+        {rateLimited && (
+          <div className="note-card">
+            <p>אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית. נסו שוב מאוחר יותר.</p>
+          </div>
+        )}
         {!configured && <p className="help">בלי כתובת Supabase המסך הזה לא שולח מייל, והאפליקציה נשארת על נתוני דמה.</p>}
         {session && <p className="help">אתם כבר מחוברים.</p>}
       </form>
