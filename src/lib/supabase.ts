@@ -18,26 +18,14 @@ export function isEmailOtpCodeEnabled(): boolean {
 }
 
 /**
- * Email magic links use the implicit grant so the link carries the session in the
- * hash and works in a different browser than the one that requested it.
- * The app client stays on PKCE for a later Google sign-in in the same browser.
+ * Implicit grant: Google and the email link return the session in the URL hash
+ * (`#access_token=`). That works in any browser. PKCE would only work in the
+ * browser that requested the link. HashRouter must not see that hash as a route.
  */
-function emailLinkClient(): SupabaseClient | null {
-  if (!isSupabaseConfigured() || typeof window === "undefined") return null;
-  return createClient(url, anonKey, {
-    auth: {
-      flowType: "implicit",
-      detectSessionInUrl: false,
-      persistSession: true,
-      autoRefreshToken: false,
-    },
-  });
-}
-
 export const supabase: SupabaseClient | null = isSupabaseConfigured()
   ? createClient(url, anonKey, {
       auth: {
-        flowType: "pkce",
+        flowType: "implicit",
         detectSessionInUrl: true,
         persistSession: true,
         autoRefreshToken: true,
@@ -45,13 +33,13 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured()
     })
   : null;
 
-/** Site root without a hash, so the magic-link code is not eaten by the router. */
+/** `https://nadavi256.github.io/mishakim-yachad/` in production. No hash. */
 export function authRedirectUrl(): string {
   const origin = typeof window === "undefined" ? "https://nadavi256.github.io" : window.location.origin;
   return `${origin}${import.meta.env.BASE_URL}`;
 }
 
-/** Turn a magic-link hash (`#access_token=`) into a session before HashRouter mounts. */
+/** Store a hash session, then replace the URL so HashRouter starts at `#/`. */
 export async function consumeAuthCallback(): Promise<void> {
   if (!supabase || typeof window === "undefined") return;
   const hash = window.location.hash;
@@ -65,7 +53,12 @@ export async function consumeAuthCallback(): Promise<void> {
   }
   await supabase.auth.getSession();
   const base = import.meta.env.BASE_URL || "/";
-  if (window.location.search.includes("code=") || hash.includes("access_token=") || hash.includes("error=")) {
+  const dirty =
+    window.location.search.includes("code=")
+    || hash.includes("access_token=")
+    || hash.includes("refresh_token=")
+    || hash.includes("error=");
+  if (dirty) {
     window.history.replaceState(null, "", `${base}#/`);
   }
 }
@@ -86,9 +79,8 @@ export function hebrewAuthError(message: string, status?: number): string {
 }
 
 export async function sendEmailCode(email: string): Promise<string | null> {
-  const client = isEmailOtpCodeEnabled() ? supabase : emailLinkClient();
-  if (!client) return "אין חיבור לשרת";
-  const { error } = await client.auth.signInWithOtp({
+  if (!supabase) return "אין חיבור לשרת";
+  const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: true },
   });
@@ -103,10 +95,11 @@ export async function verifyEmailCode(email: string, token: string): Promise<str
 }
 
 export async function signInWithGoogle(): Promise<string | null> {
-  if (!supabase) return "אין חיבור לשרת";
+  if (!supabase || typeof window === "undefined") return "אין חיבור לשרת";
+  const redirectTo = window.location.origin + import.meta.env.BASE_URL;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: authRedirectUrl(), queryParams: { prompt: "select_account" } },
+    options: { redirectTo, queryParams: { prompt: "select_account" } },
   });
   return error?.message ?? null;
 }

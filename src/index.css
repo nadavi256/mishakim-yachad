@@ -753,6 +753,8 @@ h1, h2, h3, p { margin: 0; }
   font-weight: 700;
 }
 .btn.google { background: #fff; color: var(--ink); width: 100%; }
+.legal-links { display: flex; justify-content: center; gap: 16px; margin: 8px 0 0; font-size: 13px; }
+.legal-links a { color: var(--green); font-weight: 700; }
 .check-row { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; }
 .check-row input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
 .back-link {

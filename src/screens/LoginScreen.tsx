@@ -46,11 +46,19 @@ export function LoginScreen() {
       <header className="topbar center"><Brand /></header>
       <div className="page-title center">
         <h1>כניסה</h1>
-        <p className="sub">קישור כניסה לאימייל. בלי SMS.</p>
+        <p className="sub">עם Google, או עם קישור לאימייל. בלי SMS.</p>
       </div>
       <div className="note-card">
         <p>בני נוער יכולים להירשם. אחרי הכניסה נבקש שם, תאריך לידה, ענפים ואזור. מתחת לגיל 16 צריך לסמן שאישור הורה התקבל.</p>
       </div>
+      {isGoogleEnabled() && (
+        <div className="form">
+          <button type="button" className="btn primary xl" disabled={busy} onClick={() => signInWithGoogle().then((error) => error && toast(error))}>
+            <GoogleMark />
+            כניסה עם Google
+          </button>
+        </div>
+      )}
       <form className="form" onSubmit={sent && codeMode ? onVerify : sent ? (event) => event.preventDefault() : onSend}>
         <label className="field">אימייל
           <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required />
@@ -77,15 +85,11 @@ export function LoginScreen() {
         )}
         {!configured && <p className="help">בלי כתובת Supabase המסך הזה לא שולח מייל, והאפליקציה נשארת על נתוני דמה.</p>}
         {session && <p className="help">אתם כבר מחוברים.</p>}
+        <p className="legal-links">
+          <a href={`${import.meta.env.BASE_URL}privacy.html`}>מדיניות פרטיות</a>
+          <a href={`${import.meta.env.BASE_URL}terms.html`}>תנאי שימוש</a>
+        </p>
       </form>
-      {isGoogleEnabled() && (
-        <div className="form">
-          <button type="button" className="btn google" disabled={busy} onClick={() => signInWithGoogle().then((error) => error && toast(error))}>
-            <GoogleMark />
-            המשך עם Google
-          </button>
-        </div>
-      )}
     </Phone>
   );
 }
