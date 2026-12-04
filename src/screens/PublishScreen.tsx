@@ -98,11 +98,11 @@ export function PublishScreen() {
     navigate(`/publish/${step + 1}`);
   }
 
-  function publish() {
+  async function publish() {
     const list = validateStep(draft, 3);
     if (list.length) { showErrors(list); return; }
     setBusy(true);
-    const result = store.publish(draft, idempotency.current);
+    const result = await store.publish(draft, idempotency.current);
     setBusy(false);
     if (result.error || !result.activityId) {
       store.toast(result.error ?? "הפרסום נכשל. הטיוטה נשמרה.");

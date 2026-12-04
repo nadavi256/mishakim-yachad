@@ -5,9 +5,10 @@ import { SafetyMenu } from "../components/SafetyMenu";
 import { Phone } from "../components/shell";
 import { Avatar, Brand, Cover, SportBadge } from "../components/visuals";
 import { useMe, useStore } from "../data/store";
+import { signOut } from "../lib/supabase";
 import { approvedCount, profileById, publishedByOwner } from "../data/logic";
 import { SPORTS, sportName } from "../data/sports";
-import { CURRENT_USER_ID, type Level } from "../data/types";
+import { type Level } from "../data/types";
 import { LEVEL_LABEL, LEVEL_SHORT, costLabel, formatWhen, sportsLine } from "../lib/format";
 
 export function ProfileScreen() {
@@ -89,7 +90,7 @@ function ProfileHero({ profileId }: { profileId: string }) {
         <div className="loc"><Icon name="pin" size={16} />{profile.general_area}</div>
         <p className="bio">{profile.bio}</p>
       </div>
-      <Avatar id={profile.avatar} size={84} />
+      <Avatar id={profile.avatar} name={profile.display_name} size={84} />
     </div>
   );
 }
@@ -280,13 +281,17 @@ export function SettingsScreen() {
               </div>
             );
           })}
-          <button type="button" className="btn" onClick={() => { if (window.confirm("בגרסת ההדגמה המחיקה מאפסת את הנתונים המקומיים בלבד. אין שרת ואין מדיניות שמירה סופית.")) { reset(); navigate("/"); } }}>מחיקת חשבון בהדגמה</button>
+          {import.meta.env.VITE_SUPABASE_URL ? (
+            <button type="button" className="btn" onClick={() => signOut().then(() => navigate("/"))}>יציאה מהחשבון</button>
+          ) : (
+            <button type="button" className="btn" onClick={() => { if (window.confirm("בגרסת ההדגמה המחיקה מאפסת את הנתונים המקומיים בלבד. אין שרת ואין מדיניות שמירה סופית.")) { reset(); navigate("/"); } }}>מחיקת חשבון בהדגמה</button>
+          )}
           <p className="fine">לפני השקה צריך מדיניות שמירה: מה קורה לרשומות מפגש משותפות.</p>
         </div>
       )}
       {key === "help" && (
         <div className="note-card">
-          <p>זו גרסת הדגמה עם נתוני דמה. אפשר לאפס מהפס העליון. דיווח וחסימה נשמרים רק אצלכם בדפדפן.</p>
+          <p>{import.meta.env.VITE_SUPABASE_URL ? "דיווח וחסימה נשמרים בשרת. טלפון וכתובת בית לא מוצגים לאחרים." : "זו גרסת הדגמה עם נתוני דמה. אפשר לאפס מהפס העליון. דיווח וחסימה נשמרים רק אצלכם בדפדפן."}</p>
           <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => toast("הפנייה נשמרה בהדגמה")}>שליחת פנייה</button>
         </div>
       )}
@@ -297,7 +302,8 @@ export function SettingsScreen() {
 export function NotificationsScreen() {
   const { state, markAllRead } = useStore();
   const navigate = useNavigate();
-  const items = state.notifications.filter((n) => n.recipient_id === CURRENT_USER_ID).slice().reverse();
+  const me = useMe();
+  const items = state.notifications.filter((n) => n.recipient_id === me.user_id).slice().reverse();
   return (
     <Phone screen="notifications" nav={false}>
       <button type="button" className="back-link" onClick={() => navigate(-1)}><Icon name="back" size={18} />חזרה</button>

@@ -61,10 +61,23 @@ Authentication → URL Configuration:
   - `https://nadavi256.github.io/mishakim-yachad/`
   - `http://localhost:5173/mishakim-yachad/`
 
-אין SMS ואין ספק טלפון. הכניסה היא Google בלבד.
+הכניסה החיה היא קוד חד-פעמי לאימייל. Google מוצג רק אם בונים עם `VITE_ENABLE_GOOGLE=true`, והספק עדיין לא מופעל.
+
+בתוכנית החינמית אפשר לשלוח רק שני מיילים בשעה. אם Supabase מחזיר rate limit, המסך מציג: «אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית».
+
+תבנית המייל (Authentication → Emails → Magic Link) צריכה לכלול גם את הקישור וגם את הקוד:
+
+- `{{ .ConfirmationURL }}` — קישור. אחרי האימות Supabase חוזר אל Site URL בלי hash, עם `?code=` (PKCE).
+- `{{ .Token }}` — הקוד שמקלידים במסך אם הקישור נפתח בדפדפן אחר.
+
+Site URL ו-Redirect URLs שכבר הוגדרו:
+
+- `https://nadavi256.github.io/mishakim-yachad/`
+- `https://nadavi256.github.io/mishakim-yachad/**`
+- `http://localhost:5173/**`
 
 ## 5. מה קורה באפליקציה
 
-כפתור «המשך עם Google» נמצא ב-`/#/login` (גם מהפרופיל, «כניסה עם Google»). אחרי כניסה אמיתית, אם אין עדיין תאריך לידה, `complete_onboarding` שומר אותו ב-`private.user_private` ומחשב `is_minor`. מתחת לגיל 16 חובה לסמן את אישור ההורה. זה סימון זמני, לא אימות מול הורה.
+הכניסה החיה היא באימייל. אחרי הכניסה הראשונה ממלאים שם, תאריך לידה, ענפים ואזור. `complete_onboarding` שומר את תאריך הלידה ב-`private.user_private` ומחשב `is_minor`. מתחת לגיל 16 חובה לסמן את אישור ההורה. זה סימון זמני, לא אימות מול הורה. Google לא מוצג עד `VITE_ENABLE_GOOGLE=true`.
 
 בני נוער יכולים להשתמש. אין חסימת גיל 18. אין צ'אט פרטי בין קטין לבגיר: הודעות קיימות רק בתוך פעילות, ורק למארגן ולמשתתפים שאושרו. חסימה מסתירה פרופיל והודעות לשני הצדדים. טלפון, כתובת בית ומיקום מדויק של אדם לא יוצאים בתצוגה הציבורית — רק אזור.

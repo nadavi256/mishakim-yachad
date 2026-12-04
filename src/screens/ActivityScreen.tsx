@@ -7,7 +7,6 @@ import { Avatar, Brand, Cover, ParkMap, SportBadge } from "../components/visuals
 import { useMe, useStore } from "../data/store";
 import { approvedCount, canAccessChat, profileById } from "../data/logic";
 import { sportName } from "../data/sports";
-import { CURRENT_USER_ID } from "../data/types";
 import { LEVEL_LABEL, costLabel, dayLabel, durationLabel, formatTime } from "../lib/format";
 import { activityShareUrl, mapsLinks } from "../lib/links";
 
@@ -28,11 +27,11 @@ export function ActivityScreen() {
     );
   }
   const owner = profileById(state, activity.owner_id);
-  const mine = state.participations.find((p) => p.activity_id === activity.id && p.user_id === CURRENT_USER_ID);
-  const isOwner = activity.owner_id === CURRENT_USER_ID;
+  const mine = state.participations.find((p) => p.activity_id === activity.id && p.user_id === me.user_id);
+  const isOwner = activity.owner_id === me.user_id;
   const approved = mine?.status === "approved" || mine?.status === "needs_reconfirm";
   const pending = mine?.status === "pending";
-  const chat = canAccessChat(state, activity.id, CURRENT_USER_ID);
+  const chat = canAccessChat(state, activity.id, me.user_id);
   const saved = state.savedActivityIds.includes(activity.id);
   const count = approvedCount(state, activity.id);
   const links = mapsLinks(activity.location.lat, activity.location.lon);
@@ -134,8 +133,8 @@ export function ActivityScreen() {
           <button
             type="button"
             className="btn primary xl"
-            onClick={() => {
-              const result = store.join(activity.id);
+            onClick={async () => {
+              const result = await store.join(activity.id);
               if (result.error) toast(result.error);
               else if (result.status === "pending") toast("הבקשה נשלחה למארגן");
               else toast("הצטרפתם. אפשר לפתוח את הצ'אט");
@@ -163,19 +162,20 @@ export function ChatScreen() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { state, sendMessage, toast } = useStore();
+  const me = useMe();
   const [text, setText] = useState("");
   const [reportMessageId, setReportMessageId] = useState<string | null>(null);
   const activity = state.activities.find((a) => a.id === id);
-  const allowed = activity ? canAccessChat(state, activity.id, CURRENT_USER_ID) : false;
+  const allowed = activity ? canAccessChat(state, activity.id, me.user_id) : false;
   const messages = state.messages.filter(
-    (m) => m.activity_id === id && (m.sender_id === CURRENT_USER_ID || !state.blockedUserIds.includes(m.sender_id)),
+    (m) => m.activity_id === id && (m.sender_id === me.user_id || !state.blockedUserIds.includes(m.sender_id)),
   );
-  const organizerId = activity && activity.owner_id !== CURRENT_USER_ID ? activity.owner_id : undefined;
+  const organizerId = activity && activity.owner_id !== me.user_id ? activity.owner_id : undefined;
   return (
     <Phone screen="chat" nav={false} cta={allowed ? (
-      <form className="composer" onSubmit={(event) => {
+      <form className="composer" onSubmit={async (event) => {
         event.preventDefault();
-        const result = sendMessage(id, text);
+        const result = await sendMessage(id, text);
         if (result.error) toast(result.error);
         else setText("");
       }}>
@@ -207,7 +207,7 @@ export function ChatScreen() {
         <div className="chat-list">
           {messages.map((message) => {
             const sender = profileById(state, message.sender_id);
-            const mine = message.sender_id === CURRENT_USER_ID;
+            const mine = message.sender_id === me.user_id;
             return (
               <div key={message.id} className={`bubble${mine ? " mine" : ""}`}>
                 <b>{sender?.display_name ?? "משתתף"}</b>

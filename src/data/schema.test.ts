@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 const root = resolve(process.cwd(), "supabase");
 const schema = readFileSync(resolve(root, "migrations/20261127210000_core_schema.sql"), "utf8");
 const rls = readFileSync(resolve(root, "migrations/20261127211000_rls_and_onboarding.sql"), "utf8");
-const sql = `${schema}\n${rls}`;
+const grants = readFileSync(resolve(root, "migrations/20261204190000_grant_fixes.sql"), "utf8");
+const sql = `${schema}\n${rls}\n${grants}`;
 
 const tables = [
   "public.profiles",
@@ -54,6 +55,12 @@ describe("supabase schema", () => {
     expect(rls).toContain("parent approval required");
     expect(schema).toContain("create table public.parent_consents");
     expect(schema).toContain("birth_date date not null");
+  });
+
+  it("records the anon sport-list grant that is already on production", () => {
+    expect(grants).toContain("grant select on table public.sports to anon");
+    expect(grants).toContain("sports_read_anon");
+    expect(grants).toContain("revoke all on schema private from anon");
   });
 
   it("does not let a participant approve themselves", () => {

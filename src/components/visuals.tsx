@@ -35,8 +35,16 @@ const FACES: Record<string, { skin: string; hair: string; shirt: string; hairPat
   },
 };
 
-export function Avatar({ id, size = 72 }: { id: string; size?: number }) {
-  const face = FACES[id] ?? FACES.liron;
+export function Avatar({ id, name, size = 72 }: { id: string; name?: string; size?: number }) {
+  const face = FACES[id];
+  if (!face) {
+    const letter = (name || "?").trim().slice(0, 1) || "?";
+    return (
+      <span className="letter-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}>
+        {letter}
+      </span>
+    );
+  }
   return (
     <svg className="avatar" width={size} height={size} viewBox="0 0 80 80" aria-hidden>
       <circle cx="40" cy="40" r="40" fill="#e8f6ee" />

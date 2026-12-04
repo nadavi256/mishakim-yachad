@@ -24,8 +24,11 @@ export interface Profile {
   role_label: string;
   visibility: "public" | "private";
   sports: UserSport[];
-  avatar: "liron" | "daniel" | "yossi" | "maya" | "omer";
+  /** Known illustration id in the demo, or empty for a letter avatar. */
+  avatar: string;
   pronoun: "m" | "f";
+  /** Absent on mock profiles. Live accounts are false until onboarding finishes. */
+  onboarding_complete?: boolean;
   /** Self-entered coach text. Not a verified credential. */
   specialty_note?: string;
 }

@@ -1,54 +1,85 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { Phone } from "../components/shell";
 import { Brand } from "../components/visuals";
 import { useStore } from "../data/store";
-import { signInWithGoogle, signOut } from "../lib/supabase";
+import { isGoogleEnabled, isSupabaseConfigured, sendEmailCode, signInWithGoogle, verifyEmailCode } from "../lib/supabase";
 
 export function LoginScreen() {
-  const navigate = useNavigate();
   const { toast } = useStore();
-  const { configured, session } = useAuth();
+  const { session } = useAuth();
+  const configured = isSupabaseConfigured();
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
 
-  async function onGoogle() {
-    setBusy(true);
-    const result = await signInWithGoogle();
-    setBusy(false);
-    if (!result.configured) {
-      toast("גוגל יחובר כשיהיו כתובת ומפתח של Supabase. הדמו נשאר על נתוני הדמה.");
+  async function onSend(event: FormEvent) {
+    event.preventDefault();
+    if (!email.includes("@")) {
+      toast("הזינו כתובת אימייל");
       return;
     }
-    if (result.error) toast(result.error);
+    setBusy(true);
+    const error = await sendEmailCode(email.trim());
+    setBusy(false);
+    if (error) {
+      if (error.includes("שני מיילים")) setRateLimited(true);
+      toast(error);
+      return;
+    }
+    setSent(true);
+    toast("שלחנו קוד וקישור למייל");
+  }
+
+  async function onVerify(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    const error = await verifyEmailCode(email.trim(), code.trim());
+    setBusy(false);
+    if (error) toast(error);
   }
 
   return (
     <Phone screen="login" nav={false}>
-      <header className="topbar center">
-        <Brand />
-      </header>
+      <header className="topbar center"><Brand /></header>
       <div className="page-title center">
         <h1>כניסה</h1>
-        <p className="sub">כניסה עם חשבון Google. בלי קוד SMS.</p>
+        <p className="sub">קוד חד-פעמי לאימייל. בלי SMS.</p>
       </div>
       <div className="note-card">
-        <p>בני נוער יכולים להירשם. אחרי הכניסה נבקש תאריך לידה. מתחת לגיל 16 צריך לסמן שאישור הורה התקבל.</p>
+        <p>בני נוער יכולים להירשם. אחרי הכניסה נבקש שם, תאריך לידה, ענפים ואזור. מתחת לגיל 16 צריך לסמן שאישור הורה התקבל.</p>
       </div>
-      <div className="form">
-        <button type="button" className="btn google" disabled={busy} onClick={onGoogle}>
-          <GoogleMark />
-          המשך עם Google
-        </button>
-        {!configured && <p className="help">בגרסת הדגמה הזו אין עדיין פרויקט Supabase, ואפשר להמשיך בלי חשבון.</p>}
-        {session && (
-          <button type="button" className="btn" onClick={() => signOut().then(() => toast("יצאתם מהחשבון"))}>
-            יציאה
-          </button>
+      <form className="form" onSubmit={sent ? onVerify : onSend}>
+        <label className="field">אימייל
+          <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required />
+        </label>
+        {sent && (
+          <label className="field">הקוד מהמייל
+            <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="123456" required />
+          </label>
         )}
-        <button type="button" className="btn" onClick={() => navigate("/")}>המשך לדמו</button>
-        <button type="button" className="text-btn" onClick={() => navigate("/onboarding")}>לתצוגת תאריך הלידה</button>
-      </div>
+        <button className="btn primary" type="submit" disabled={busy || !configured}>
+          {busy ? "שולח…" : sent ? "כניסה" : "שליחת קוד"}
+        </button>
+        {rateLimited && (
+          <div className="note-card">
+            <p>אפשר לשלוח רק שני מיילים בשעה בתוכנית החינמית. נסו שוב מאוחר יותר, או הזינו קוד שכבר נשלח.</p>
+          </div>
+        )}
+        {sent && <p className="help">אפשר גם ללחוץ על הקישור במייל באותו דפדפן. אם הקישור נפתח במכשיר אחר, השתמשו בקוד.</p>}
+        {!configured && <p className="help">בלי כתובת Supabase המסך הזה לא שולח מייל, והאפליקציה נשארת על נתוני דמה.</p>}
+        {session && <p className="help">אתם כבר מחוברים.</p>}
+      </form>
+      {isGoogleEnabled() && (
+        <div className="form">
+          <button type="button" className="btn google" disabled={busy} onClick={() => signInWithGoogle().then((error) => error && toast(error))}>
+            <GoogleMark />
+            המשך עם Google
+          </button>
+        </div>
+      )}
     </Phone>
   );
 }

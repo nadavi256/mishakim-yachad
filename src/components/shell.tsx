@@ -5,6 +5,7 @@ import { Icon } from "./icons";
 
 export function DemoBanner() {
   const { reset } = useStore();
+  if (import.meta.env.VITE_SUPABASE_URL) return null;
   return (
     <div className="demo-banner">
       <span>גרסת הדגמה — נתוני דמה</span>
