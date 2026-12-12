@@ -6,7 +6,8 @@ const root = resolve(process.cwd(), "supabase");
 const schema = readFileSync(resolve(root, "migrations/20261127210000_core_schema.sql"), "utf8");
 const rls = readFileSync(resolve(root, "migrations/20261127211000_rls_and_onboarding.sql"), "utf8");
 const grants = readFileSync(resolve(root, "migrations/20261204190000_grant_fixes.sql"), "utf8");
-const sql = `${schema}\n${rls}\n${grants}`;
+const wizard = readFileSync(resolve(root, "migrations/20261212150000_onboarding_wizard.sql"), "utf8");
+const sql = `${schema}\n${rls}\n${grants}\n${wizard}`;
 
 const tables = [
   "public.profiles",
@@ -61,6 +62,19 @@ describe("supabase schema", () => {
     expect(grants).toContain("grant select on table public.sports to anon");
     expect(grants).toContain("sports_read_anon");
     expect(grants).toContain("revoke all on schema private from anon");
+  });
+
+  it("keeps phone and email off the shared profile and limits children to the parent", () => {
+    expect(wizard).toContain("create table if not exists public.children");
+    expect(wizard).toContain("using ((select auth.uid()) = parent_id)");
+    expect(wizard).toContain("with check ((select auth.uid()) = parent_id)");
+    expect(wizard).toContain("alter table public.children force row level security");
+    expect(wizard).toContain("revoke all on table public.children from public, anon");
+    expect(wizard).not.toContain("add column if not exists phone");
+    expect(wizard).toContain("add column if not exists email text");
+    expect(wizard).toContain("from private.user_private");
+    expect(wizard).toContain("grant execute on function public.my_contact() to authenticated");
+    expect(wizard).not.toContain("grant select on private.user_private");
   });
 
   it("does not let a participant approve themselves", () => {

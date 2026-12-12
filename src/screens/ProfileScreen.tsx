@@ -5,7 +5,7 @@ import { SafetyMenu } from "../components/SafetyMenu";
 import { Phone } from "../components/shell";
 import { Avatar, Brand, Cover, SportBadge } from "../components/visuals";
 import { useMe, useStore } from "../data/store";
-import { signOut } from "../lib/supabase";
+import { isSupabaseConfigured, signOut } from "../lib/supabase";
 import { approvedCount, profileById, publishedByOwner } from "../data/logic";
 import { SPORTS, sportName } from "../data/sports";
 import { type Level } from "../data/types";
@@ -15,19 +15,20 @@ export function ProfileScreen() {
   const me = useMe();
   const { state } = useStore();
   const mine = publishedByOwner(state, me.user_id);
+  const editTo = isSupabaseConfigured() ? "/onboarding?edit=1" : "/profile/edit";
   return (
     <Phone screen="profile">
       <header className="topbar center"><Brand /></header>
       <div className="page-title"><h1>הפרופיל שלי</h1></div>
       <ProfileHero profileId={me.user_id} />
       <div className="pad" style={{ display: "flex", gap: 8 }}>
-        <Link className="btn primary" to="/profile/edit" style={{ flex: 1 }}><Icon name="pencil" size={16} />עריכת פרופיל</Link>
+        <Link className="btn primary" to={editTo} style={{ flex: 1 }}><Icon name="pencil" size={16} />עריכת פרטים</Link>
         <Link className="btn" to="/profile/public" style={{ flex: 1 }}><Icon name="eye" size={16} />תצוגה ציבורית</Link>
       </div>
       <section className="section">
         <div className="section-label">
           <h2><SportBadge sport="soccer" size={22} />ענפי הספורט שלי</h2>
-          <Link to="/profile/edit" className="text-btn">עריכה <Icon name="pencil" size={14} /></Link>
+          <Link to={editTo} className="text-btn">עריכה <Icon name="pencil" size={14} /></Link>
         </div>
         <div className="sport-row">
           {me.sports.map((sport) => (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageYears, isMinor, needsParentConsent } from "./age";
+import { ageYears, birthDateFromAge, isMinor, needsParentConsent } from "./age";
 import { hebrewAuthError } from "./supabase";
 
 const TODAY = new Date("2026-11-27T12:00:00.000Z");
@@ -16,6 +16,14 @@ describe("teen age rules", () => {
     expect(needsParentConsent("2011-09-01", TODAY)).toBe(true);
     expect(needsParentConsent("2010-11-27", TODAY)).toBe(false);
     expect(needsParentConsent("2010-11-28", TODAY)).toBe(true);
+  });
+
+  it("keeps the adult slider floor at 16", () => {
+    const sixteen = birthDateFromAge(16, TODAY);
+    expect(ageYears(sixteen, TODAY)).toBe(16);
+    expect(needsParentConsent(sixteen, TODAY)).toBe(false);
+    expect(isMinor(sixteen, TODAY)).toBe(true);
+    expect(needsParentConsent(birthDateFromAge(15, TODAY), TODAY)).toBe(true);
   });
 });
 

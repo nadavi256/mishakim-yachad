@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Activity, AppState, Draft, Level, Participation, Profile, UserRole } from "./types";
 import { SCHEMA_VERSION } from "./types";
+import { ageYears } from "../lib/age";
+import { generalArea, sportLevel, type WizardSaveInput } from "./wizard";
 
 const DRAFT_KEY = "mishakim-yachad-live-drafts";
 
@@ -39,10 +41,19 @@ export function writeDrafts(drafts: Draft[]) {
   localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
 }
 
+export function columnMissing(message: string): boolean {
+  return message.includes("schema cache")
+    || message.includes("could not find")
+    || message.includes("does not exist")
+    || (message.includes("column") && message.includes("profiles"));
+}
+
 export function explainError(message: string): string {
   const text = message.toLowerCase();
   if (text.includes("parent approval")) return "מתחת לגיל 16 צריך לסמן שאישור הורה התקבל";
   if (text.includes("invalid birth")) return "תאריך הלידה לא תקין";
+  if (text.includes("invalid phone")) return "מספר הטלפון לא תקין";
+  if (columnMissing(text)) return "שמירת הפרופיל מחכה לעדכון מסד הנתונים. מריצים את המיגרציה ב-Supabase ואז שומרים שוב.";
   if (text.includes("activity full") || text.includes("full")) return "הפעילות מלאה";
   if (text.includes("already started")) return "הפעילות כבר התחילה";
   if (text.includes("blocked")) return "לא ניתן לפעול מול משתמש חסום";
@@ -196,28 +207,164 @@ export async function publishLive(client: SupabaseClient, userId: string, draft:
   return { activityId: id };
 }
 
-export async function saveOnboarding(
-  client: SupabaseClient,
-  userId: string,
-  input: { name: string; area: string; birthDate: string; parentApproved: boolean; sports: { sport_id: string; level: Level }[] },
-) {
+export interface LoadedWizard {
+  migrationMissing: boolean;
+  onboardingComplete: boolean;
+  firstName: string;
+  lastName: string;
+  age: number | null;
+  phone: string;
+  email: string;
+  gender: string;
+  isParent: boolean;
+  region: string;
+  city: string;
+  sports: string[];
+  genderPref: string;
+  times: string[];
+  levels: string[];
+  children: {
+    id: string;
+    firstName: string;
+    age: number;
+    gender: "boy" | "girl" | "";
+    sports: string[];
+    levels: string[];
+    genderPref: string;
+  }[];
+}
+
+function textList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
+}
+
+/** Owner profile, private contact, and that parent's children. Missing columns mean the migration is not applied yet. */
+export async function loadWizard(client: SupabaseClient, userId: string): Promise<LoadedWizard> {
+  const empty: LoadedWizard = {
+    migrationMissing: false,
+    onboardingComplete: false,
+    firstName: "",
+    lastName: "",
+    age: null,
+    phone: "",
+    email: "",
+    gender: "",
+    isParent: false,
+    region: "",
+    city: "",
+    sports: [],
+    genderPref: "",
+    times: [],
+    levels: [],
+    children: [],
+  };
+  const profileRes = await client
+    .from("profiles")
+    .select("first_name,last_name,gender,is_parent,region,city,sports,gender_pref,times,levels,onboarding_complete")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (profileRes.error) {
+    if (columnMissing(profileRes.error.message.toLowerCase())) return { ...empty, migrationMissing: true };
+    throw new Error(profileRes.error.message);
+  }
+  const contactRes = await client.rpc("my_contact");
+  const childrenRes = await client
+    .from("children")
+    .select("id,first_name,age,gender,sports,levels,gender_pref")
+    .eq("parent_id", userId);
+  const extraErrors = [contactRes.error, childrenRes.error].filter((error) => error != null);
+  const missing = extraErrors.some((error) => columnMissing(error.message.toLowerCase()));
+  const unexpected = extraErrors.find((error) => !columnMissing(error.message.toLowerCase()));
+  if (unexpected) throw new Error(unexpected.message);
+  const row = (profileRes.data ?? {}) as Row;
+  const contact = (contactRes.data ?? {}) as Row;
+  const birth = contact.birth_date ? String(contact.birth_date) : "";
+  return {
+    migrationMissing: missing,
+    onboardingComplete: row.onboarding_complete === true,
+    firstName: String(row.first_name ?? ""),
+    lastName: String(row.last_name ?? ""),
+    age: birth ? ageYears(birth) : null,
+    phone: String(contact.phone ?? ""),
+    email: String(contact.email ?? ""),
+    gender: String(row.gender ?? ""),
+    isParent: row.is_parent === true,
+    region: String(row.region ?? ""),
+    city: String(row.city ?? ""),
+    sports: textList(row.sports),
+    genderPref: String(row.gender_pref ?? ""),
+    times: textList(row.times),
+    levels: textList(row.levels),
+    children: ((childrenRes.data ?? []) as Row[]).map((child) => ({
+      id: String(child.id),
+      firstName: String(child.first_name ?? ""),
+      age: Number(child.age ?? 9),
+      gender: child.gender === "girl" ? "girl" : child.gender === "boy" ? "boy" : "",
+      sports: textList(child.sports),
+      levels: textList(child.levels),
+      genderPref: String(child.gender_pref ?? ""),
+    })),
+  };
+}
+
+export async function saveWizard(client: SupabaseClient, userId: string, input: WizardSaveInput) {
+  const display = `${input.firstName.trim()} ${input.lastName.trim()}`.trim().slice(0, 80);
+  const { error: profileError } = await client
+    .from("profiles")
+    .update({
+      display_name: display,
+      first_name: input.firstName.trim(),
+      last_name: input.lastName.trim(),
+      gender: input.gender || null,
+      is_parent: input.isParent,
+      region: input.region,
+      city: input.city.trim(),
+      sports: input.sports,
+      gender_pref: input.genderPref || null,
+      times: input.times,
+      levels: input.levels,
+      general_area: generalArea(input.city, input.region),
+      pronoun: input.gender === "woman" ? "f" : "m",
+      visibility: "private",
+    })
+    .eq("user_id", userId);
+  if (profileError) return { error: explainError(profileError.message) };
+
   const { error: rpcError } = await client.rpc("complete_onboarding", {
     p_birth_date: input.birthDate,
     p_parent_approved: input.parentApproved,
   });
   if (rpcError) return { error: explainError(rpcError.message) };
-  const { error: profileError } = await client
-    .from("profiles")
-    .update({ display_name: input.name.trim(), general_area: input.area.trim(), visibility: "public" })
-    .eq("user_id", userId);
-  if (profileError) return { error: explainError(profileError.message) };
+
+  const { error: contactError } = await client.rpc("save_my_contact", {
+    p_phone: input.phone.trim(),
+    p_email: input.email.trim(),
+  });
+  if (contactError) return { error: explainError(contactError.message) };
+
+  const { error: clearError } = await client.from("children").delete().eq("parent_id", userId);
+  if (clearError) return { error: explainError(clearError.message) };
+  if (input.isParent && input.children.length) {
+    const { error: childError } = await client.from("children").insert(
+      input.children.map((child) => ({
+        parent_id: userId,
+        first_name: child.firstName.trim(),
+        age: child.age,
+        gender: child.gender,
+        sports: child.sports,
+        levels: child.levels,
+        gender_pref: child.genderPref || null,
+      })),
+    );
+    if (childError) return { error: explainError(childError.message) };
+  }
+
+  const level = sportLevel(input.levels);
   const { error: deleteError } = await client.from("user_sports").delete().eq("user_id", userId);
   if (deleteError) return { error: explainError(deleteError.message) };
-  if (input.sports.length) {
-    const { error: sportError } = await client.from("user_sports").insert(
-      input.sports.map((sport) => ({ user_id: userId, sport_id: sport.sport_id, level: sport.level })),
-    );
-    if (sportError) return { error: explainError(sportError.message) };
-  }
+  const { error: sportError } = await client.from("user_sports").insert(
+    input.sports.map((sportId) => ({ user_id: userId, sport_id: sportId, level })),
+  );
+  if (sportError) return { error: explainError(sportError.message) };
   return {};
 }
