@@ -91,7 +91,8 @@ function LiveGate() {
     if (location.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
     return <OnboardingScreen />;
   }
-  if (location.pathname === "/onboarding" || location.pathname === "/login") return <Navigate to="/" replace />;
+  if (location.pathname === "/login") return <Navigate to="/" replace />;
+  if (location.pathname === "/onboarding") return <OnboardingScreen />;
   return <AppRoutes />;
 }
 
